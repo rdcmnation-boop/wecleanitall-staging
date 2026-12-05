@@ -58,6 +58,7 @@ Built from the frozen v1 desktop + phone artboards and the Homepage & Platform I
 | Old sign-in links | `home/route.js` forwards any `/` address carrying a sign-in or reset token to `/app/`. |
 | `/comercial/` | Redirect page to `/` (`#quote` → `#assess`). |
 | Site-assessment form | Opens the visitor's email app with the details filled in (no database). The public intake function into `contract_center.prospects` is a new Contract Center module and stays off until it passes the security retest. |
+| Copy-inquiry fallback (2026-12-05) | After every valid submission the form also shows the filled-in inquiry with a "Copy inquiry" button, the phone number and a note that copying does not send it, because a browser cannot tell whether the email app opened. Nothing is stored, transmitted or tracked. EN + ES, 6 tests. |
 | Tests | `tests/homepage.test.js` (11 tests); `tests/time24.test.js` now checks the app at its new path. |
 
 Not in this checkpoint: the residential switch inside the booking flow (`RESIDENTIAL_PUBLIC`), the public intake function, real robot photography.

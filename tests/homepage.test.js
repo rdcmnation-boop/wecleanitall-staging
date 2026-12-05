@@ -119,3 +119,100 @@ test('app moved to /app/: shell, worker scope, manifest and old-page cleanup are
   assert.match(read('app/config.js'), /APP_URL: "https:\/\/[a-z.]+\/app\/"/);
   assert.match(read('comercial/index.html'), /url=\//);
 });
+
+// ── copy-inquiry fallback (staging, 2026-12-05) ──
+test('copy-inquiry panel exists on both pages, starts hidden, and says copying does not send', () => {
+  for (const [s, notSent, copyLabel] of [[EN, /Copying does not send your inquiry/, />Copy inquiry</], [ES, /Copiar no envía tu solicitud/, />Copiar solicitud</]]) {
+    const panel = s.match(/<div class="form-copy" id="assess-copy" hidden>([\s\S]*?)<\/div>/);
+    assert.ok(panel, 'panel missing or not hidden by default');
+    assert.match(panel[1], /href="tel:\+19543209303">\(954\) 320-9303</);
+    assert.match(panel[1], /href="mailto:wecleanitallfl@gmail\.com"/);
+    assert.match(panel[1], /<textarea id="assess-copy-text" readonly/);
+    assert.match(panel[1], copyLabel);
+    assert.match(panel[1], notSent);
+    assert.ok(s.indexOf('id="assess-copy"') > s.indexOf('<form id="assess-form"') && s.indexOf('id="assess-copy"') < s.indexOf('</form>'), 'panel must sit inside the form');
+  }
+});
+
+// Minimal fake DOM to run home/site.js without a browser.
+function runForm({ lang = 'en', values = {}, clipboard = 'ok', execCommand = true } = {}) {
+  const src = read('home/site.js');
+  const mk = (extra = {}) => {
+    const attrs = {};
+    return Object.assign({ value: '', hidden: false, textContent: '', className: '', focused: false, selected: false,
+      setAttribute(k, v) { attrs[k] = v; }, getAttribute(k) { return attrs[k] ?? null; }, removeAttribute(k) { delete attrs[k]; },
+      focus() { this.focused = true; }, select() { this.selected = true; }, listeners: {},
+      addEventListener(t, fn) { this.listeners[t] = fn; } }, extra);
+  };
+  const labels = { business: 'Business name', name: 'Your name', email: 'Email', phone: 'Phone', address: 'Property address',
+    city: 'City', facility: 'Facility type', area: 'Approx. indoor floor area', floor: 'Main floor type', nights: 'Preferred cleaning nights' };
+  const defaults = { city: 'Sunrise', facility: 'Warehouse / distribution', floor: 'Sealed concrete' };
+  const fields = {};
+  for (const [k, l] of Object.entries(labels)) { fields[k] = mk({ value: values[k] ?? defaults[k] ?? '' }); fields[k].setAttribute('data-label', l); }
+  const msg = mk(), copyMsg = mk();
+  const form = mk({ elements: fields, website: mk(), querySelector: (q) => (q === '.form-msg' ? msg : null) });
+  Object.assign(form, fields);
+  const box = mk({ hidden: true, querySelector: (q) => (q === '.form-copy-msg' ? copyMsg : null) });
+  const text = mk(), btn = mk();
+  const byId = { 'assess-form': form, 'assess-copy': box, 'assess-copy-text': text, 'assess-copy-btn': btn };
+  let execCalls = 0;
+  const document = { documentElement: { lang }, querySelector: () => null, getElementById: (id) => byId[id] || null,
+    addEventListener() {}, execCommand: () => { execCalls++; return execCommand; } };
+  const written = [];
+  const navigator = clipboard === 'none' ? {} : { clipboard: { writeText: (t) => { written.push(t); return clipboard === 'ok' ? Promise.resolve() : Promise.reject(new Error('denied')); } } };
+  const window = { location: { href: '' } };
+  const realNow = Date.now; Date.now = () => 0;
+  try { new Function('window', 'document', 'navigator', src)(window, document, navigator); } finally { Date.now = realNow; }
+  const submit = () => { const n = Date.now; Date.now = () => 10000; try { form.listeners.submit({ preventDefault() {} }); } finally { Date.now = n; } };
+  return { submit, box, text, btn, copyMsg, msg, window, written, execCalls: () => execCalls };
+}
+
+const VALID = { business: 'Acme Logistics', name: 'Ana Perez', email: 'ana@acme.com', address: '100 Test St' };
+
+test('valid submission always shows the filled-in inquiry and still opens the email app', () => {
+  const r = runForm({ values: VALID });
+  r.submit();
+  assert.equal(r.box.hidden, false);
+  assert.match(r.text.value, /^To: wecleanitallfl@gmail\.com\nSubject: Site assessment request: Acme Logistics \(Sunrise\)\n\n/);
+  assert.match(r.text.value, /Business name: Acme Logistics/);
+  assert.match(r.text.value, /Email: ana@acme\.com/);
+  assert.match(r.window.location.href, /^mailto:wecleanitallfl@gmail\.com\?subject=/);
+  assert.match(r.msg.textContent, /copy your inquiry below/);
+});
+
+test('invalid submission keeps the copy panel hidden and does not open the email app', () => {
+  const r = runForm({ values: { business: 'Acme' } });
+  r.submit();
+  assert.equal(r.box.hidden, true);
+  assert.equal(r.window.location.href, '');
+});
+
+test('Copy inquiry copies exactly the inquiry text and says it has not been sent', async () => {
+  const r = runForm({ values: VALID });
+  r.submit();
+  r.btn.listeners.click();
+  await new Promise((res) => setImmediate(res));
+  assert.deepEqual(r.written, [r.text.value]);
+  assert.match(r.copyMsg.textContent, /has not been sent yet/);
+});
+
+test('copy falls back to selecting the text when the clipboard is unavailable or blocked', async () => {
+  const none = runForm({ values: VALID, clipboard: 'none' });
+  none.submit(); none.btn.listeners.click();
+  assert.equal(none.execCalls(), 1);
+  assert.match(none.copyMsg.textContent, /Copied/);
+  const blocked = runForm({ values: VALID, clipboard: 'reject', execCommand: false });
+  blocked.submit(); blocked.btn.listeners.click();
+  await new Promise((res) => setImmediate(res));
+  assert.equal(blocked.text.selected, true);
+  assert.match(blocked.copyMsg.textContent, /couldn't copy automatically/);
+});
+
+test('Spanish page uses Spanish inquiry text and messages', async () => {
+  const r = runForm({ lang: 'es', values: VALID });
+  r.submit();
+  assert.match(r.text.value, /^Para: wecleanitallfl@gmail\.com\nAsunto: Solicitud de evaluación del sitio: /);
+  r.btn.listeners.click();
+  await new Promise((res) => setImmediate(res));
+  assert.match(r.copyMsg.textContent, /todavía no se ha enviado/);
+});

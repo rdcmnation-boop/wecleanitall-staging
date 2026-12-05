@@ -158,6 +158,12 @@ p { margin: 0; }
 .form-msg { grid-column: 1 / -1; font-size: 15px; font-weight: 600; min-height: 0; }
 .form-msg.bad { color: #ffb199; }
 .form-msg.ok { color: var(--lime); }
+.form-copy { grid-column: 1 / -1; display: grid; gap: 10px; border-top: 1px solid var(--edge); padding-top: 16px; }
+.form-copy[hidden] { display: none; }
+.form-copy-h { font-family: var(--head); font-weight: 700; color: var(--text); }
+.form-copy-note { color: var(--muted); font-size: 15px; }
+.form-copy textarea { background: var(--field); border: 1px solid var(--ring); border-radius: 10px; color: var(--text); padding: 12px; font-size: 15px; font-family: inherit; width: 100%; resize: vertical; }
+.form-copy-msg { font-size: 15px; font-weight: 600; color: var(--lime); }
 
 /* footer */
 .site-foot { border-top: 1px solid var(--line); }
