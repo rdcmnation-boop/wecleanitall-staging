@@ -98,3 +98,16 @@ Approved by the owner on 2026-11-25 for **staging only**. Migration applied to w
 - `tests/contracts_page.test.js` and `tests/contracts_app.test.js`, plus all existing tests: 112 JS tests.
 
 **Before applying to wcia-staging:** owner review; a security retest on staging itself (the fixture mirrors staging, but triggers on staging tables were not reproduced); then apply; then record the retest and switch on one flag at a time.
+
+## Footer wording (branch `footer-division-wording`, 2026-12-06)
+
+Owner-approved branding wording, **staging only**. Production footer unchanged.
+
+| Page | Change |
+|---|---|
+| `/`, `/contracts/` | Ownership line "WE CLEAN IT ALL is a registered fictitious name of RDCM NATION, INC." replaced by "A division of RDCM NATION, INC.", placed after the tagline; login link "Customer & Provider Login" |
+| `/es/`, `/es/contracts/` | Ownership line replaced by "Una división de RDCM NATION, INC."; tagline "Limpieza Robótica Comercial y Automatización de Instalaciones"; login link "Acceso de Clientes y Proveedores" |
+| `tests/footer.test.js` | 2 tests pin the approved wording in all four footers |
+
+Pending before production: attorney confirmation of the word "division" (EN + ES), and a new WCIA Security Retest Standard
+version amending check 5, which still names the fictitious-name line. Under v1.0, check 5 fails against this wording.
